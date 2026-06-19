@@ -1,0 +1,87 @@
+version: "3.9"
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=2d"
+      - "--web.enable-lifecycle"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+
+  # -------------------------
+  # WORKLOAD (Dummy App)
+  # -------------------------
+  workload:
+    image: predictive-autoscaling-workload:latest
+    build:
+      context: ./dummy-app
+      dockerfile: Dockerfile
+    container_name: workload
+    environment:
+      - ROLE=workload
+      - LOG_LEVEL=INFO
+    ports:
+      - "8081:8000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+
+  # -------------------------
+  # BACKEND CONTROL PLANE
+  # -------------------------
+  backend-control:
+    image: predictive-autoscaling-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend-control
+    environment:
+      - ROLE=control
+      - LOG_LEVEL=INFO
+      - PROMETHEUS_URL=http://prometheus:9090
+      - TARGET_APP_LABEL=autoscaling-app
+      - PROM_METRIC_RPS=http_requests_total
+      - LOOKBACK_MINUTES=30
+      - PROM_QUERY_STEP_SECONDS=60
+      - PREDICTION_HORIZON_MINUTES=5
+      - AUTO_ACTUATE=true
+      - AUTO_ACTUATE_INTERVAL_SECONDS=30
+      - SCALING_MODE=observe
+      - MIN_REPLICAS=1
+      - MAX_REPLICAS=20
+      - COOLDOWN_SECONDS=90
+      - MAX_STEP_UP=4
+      - MAX_STEP_DOWN=2
+      - RPS_PER_REPLICA=35
+      - DECISION_EMA_ALPHA=0.55
+      - CORS_ORIGINS=*
+    ports:
+      - "8000:8000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend-control

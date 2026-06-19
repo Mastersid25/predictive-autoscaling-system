@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "autoscaling-app"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["autoscaling-app:8000"]
+
+  - job_name: "autoscaling-backend"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["autoscaling-backend:8000"]

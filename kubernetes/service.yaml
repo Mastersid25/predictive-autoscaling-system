@@ -1,0 +1,61 @@
+# =========================
+# PROMETHEUS SERVICE
+# =========================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: default
+  labels:
+    app: prometheus
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+
+---
+# =========================
+# WORKLOAD SERVICE
+# =========================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: autoscaling-app
+  namespace: default
+  labels:
+    app: autoscaling-app
+spec:
+  selector:
+    app: autoscaling-app
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP
+
+---
+# =========================
+# BACKEND SERVICE
+# =========================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: autoscaling-backend
+  namespace: default
+  labels:
+    app: autoscaling-backend
+spec:
+  selector:
+    app: autoscaling-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP

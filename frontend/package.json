@@ -1,0 +1,21 @@
+{
+  "name": "predictive-autoscaling-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "React dashboard for predictive autoscaling system",
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"const fs=require('fs'); const raw=(process.env.API_BASE||'http://localhost:8000'); const api=raw.endsWith('/')?raw.slice(0,-1):raw; fs.mkdirSync('dist',{recursive:true}); fs.writeFileSync('dist/index.html', `<!doctype html><html><head><meta charset=\\\\\\\"utf-8\\\\\\\"/><meta name=\\\\\\\"viewport\\\\\\\" content=\\\\\\\"width=device-width, initial-scale=1\\\\\\\"/><title>Predictive Auto-Scaling Dashboard</title><script>window.__API_BASE__='${api}';</script><style>html,body{margin:0;padding:0;background:#0b1220;color:#e5e7eb;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}</style></head><body><div id=\\\\\\\"root\\\\\\\"></div><script src=\\\\\\\"/bundle.js\\\\\\\"></script></body></html>`);\" && npx esbuild ./src/App.jsx --bundle --outfile=dist/bundle.js --sourcemap --servedir=dist --serve=5173 --loader:.jsx=jsx --jsx=automatic",
+    "build": "node -e \"const fs=require('fs'); const raw=(process.env.API_BASE||'/'); const api=raw.endsWith('/')?raw.slice(0,-1):raw; fs.mkdirSync('dist',{recursive:true}); fs.writeFileSync('dist/index.html', `<!doctype html><html><head><meta charset=\\\\\\\"utf-8\\\\\\\"/><meta name=\\\\\\\"viewport\\\\\\\" content=\\\\\\\"width=device-width, initial-scale=1\\\\\\\"/><title>Predictive Auto-Scaling Dashboard</title><script>window.__API_BASE__='${api}';</script><style>html,body{margin:0;padding:0;background:#0b1220;color:#e5e7eb;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}</style></head><body><div id=\\\\\\\"root\\\\\\\"></div><script src=\\\\\\\"/bundle.js\\\\\\\"></script></body></html>`);\" && npx esbuild ./src/App.jsx --bundle --outfile=dist/bundle.js --minify --loader:.jsx=jsx --jsx=automatic",
+    "preview": "npx http-server dist -p 5173 -c-1"
+  },
+  "dependencies": {
+    "axios": "^1.6.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.20.2",
+    "http-server": "^14.1.1"
+  }
+}

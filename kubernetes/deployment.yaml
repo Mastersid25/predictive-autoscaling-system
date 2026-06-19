@@ -1,0 +1,188 @@
+# =========================
+# SERVICE ACCOUNTS + RBAC
+# =========================
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: autoscaling-controller-sa
+  namespace: default
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: autoscaling-controller-role
+  namespace: default
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: autoscaling-controller-rb
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: autoscaling-controller-sa
+    namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: autoscaling-controller-role
+
+
+# =========================
+# AUTOSCALING APP (WORKLOAD)
+# =========================
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autoscaling-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: autoscaling-app
+  template:
+    metadata:
+      labels:
+        app: autoscaling-app
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: autoscaling-app
+          image: predictive-autoscaling-workload:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: "workload"
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+
+
+# =========================
+# WORKLOAD SERVICE
+# =========================
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: autoscaling-app
+  namespace: default
+spec:
+  selector:
+    app: autoscaling-app
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
+
+
+# =========================
+# AUTOSCALING BACKEND (CONTROL)
+# =========================
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autoscaling-backend
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: autoscaling-backend
+  template:
+    metadata:
+      labels:
+        app: autoscaling-backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: autoscaling-controller-sa
+      containers:
+        - name: autoscaling-backend
+          image: predictive-autoscaling-backend:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: "control"
+            - name: MODEL_PATH
+              value: "/app/model.joblib"
+            - name: PROMETHEUS_URL
+              value: "http://prometheus:9090"
+            - name: TARGET_DEPLOYMENT
+              value: "autoscaling-app"
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+
+
+# =========================
+# BACKEND SERVICE
+# =========================
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: autoscaling-backend
+  namespace: default
+spec:
+  selector:
+    app: autoscaling-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
